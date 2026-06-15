@@ -20,6 +20,56 @@ function overrides(): SeedstoneConfigOverrides {
   return props.cut ? { gem: { cut: props.cut } } : {}
 }
 
+// ── Audio-reactive driving ───────────────────────────────────────────────────
+// Envelope-smoothed band levels (fast attack, slow release) so the crystal
+// punches on transients but settles gently. `setConfig()` is not meant for
+// per-frame use, so the only genuinely expensive knob — distortion.perfection,
+// which rebuilds geometry — is smoothed and quantized to coarse steps; the rest
+// are uniform-only material patches that are cheap to push every frame.
+let sBass = 0, sMid = 0, sTreble = 0
+let perfection = 1
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+// Rise quickly toward a louder level, fall back slowly.
+const follow = (cur: number, next: number, attack: number, release: number) =>
+  lerp(cur, next, next > cur ? attack : release)
+
+function applyAudioBands(bands: { bass: number; mid: number; treble: number }) {
+  if (!gem) return
+
+  sBass   = follow(sBass,   bands.bass,   0.60, 0.12)
+  sMid    = follow(sMid,    bands.mid,    0.50, 0.12)
+  sTreble = follow(sTreble, bands.treble, 0.70, 0.18)
+
+  // Treble transients pull perfection down (jagged spikes), easing back to
+  // flawless. Quantize to 0.1 so geometry only rebuilds on real steps.
+  perfection = lerp(perfection, 1 - sTreble * 0.8, 0.35)
+  const perfStep = Math.round(perfection * 10) / 10
+
+  const base = overrides().gem ?? {}
+  gem.setConfig({
+    gem: {
+      ...base,                                    // preserve cut / other pins
+      bodyLightness: 0.30 + sBass * 0.60,         // bass → bright pulse  (0.30–0.90)
+      speed:         0.6  + sBass * 1.90,         // bass → faster spin   (0.6–2.5)
+      material: {
+        ior:         1.8  + sMid    * 1.0,        // mids → refraction    (1.8–2.8)
+        iridescence: 0.3  + sTreble * 0.7,        // treble → rainbow     (0.3–1.0)
+      },
+      distortion: { perfection: perfStep },       // treble → jagged spike
+    },
+  })
+}
+
+/** Drop the audio overrides and return to the plain seed-resolved gem. */
+function resetConfig() {
+  sBass = sMid = sTreble = 0
+  perfection = 1
+  gem?.setConfig(overrides())
+}
+
+defineExpose({ applyAudioBands, resetConfig })
+
 async function mount(seed: string) {
   const id = ++mountId
   if (!containerRef.value) return

@@ -13,10 +13,10 @@ useHead({
 })
 
 useSeoMeta({
-  title:         'Seedstone — Every string is a unique gemstone',
-  description:   'Render a 3D rotating gemstone from any string. Deterministic, WebGL-powered, Three.js.',
-  ogTitle:       'Seedstone',
-  ogDescription: 'Every string is a unique gemstone',
+  title:         'Katonite — A crystal that plays its own song',
+  description:   'Forge a 3D gemstone from any string. Each one performs a unique generative song and reacts live to audio via the Web Audio API. WebGL-powered, Three.js.',
+  ogTitle:       'Katonite',
+  ogDescription: 'Every string becomes a crystal that sings — and dances to its own music',
 })
 
 let revealObs: IntersectionObserver | null = null

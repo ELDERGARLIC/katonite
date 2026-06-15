@@ -27,7 +27,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
           <circle cx="16" cy="16" r="2.7" fill="url(#gm)"/>
           <circle cx="16" cy="16" r="2.7" fill="#fff" opacity="0.35"/>
         </svg>
-        <span>Seedstone</span>
+        <span>Katonite</span>
       </a>
 
       <div class="nav-links">

@@ -47,7 +47,7 @@ onBeforeUnmount(() => {
       <div class="sec-head">
         <span class="eyebrow">Where it lives</span>
         <h2 class="sec-h2">A visual identity layer<br>for everything.</h2>
-        <p class="sec-lede">Wherever an identifier appears, a Seedstone makes it instantly recognizable — and impossible to confuse.</p>
+        <p class="sec-lede">Wherever an identifier appears, a Katonite crystal makes it instantly recognizable — and impossible to confuse.</p>
       </div>
       <div class="uc-grid">
         <div v-for="uc in USE_CASES" :key="uc.seed" class="uc">

@@ -1,9 +1,22 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import type { SeedstoneConfig } from 'seedstone'
+import { useAudioReactive, type AudioBands } from '~/composables/useAudioReactive'
+import { useCrystalMusic } from '~/composables/useCrystalMusic'
 
 const route  = useRoute()
 const router = useRouter()
+
+// Both audio sources push frequency bands into the gem each frame.
+const gemViewer = ref<{
+  applyAudioBands: (b: AudioBands) => void
+  resetConfig: () => void
+} | null>(null)
+
+const driveGem = (bands: AudioBands) => gemViewer.value?.applyAudioBands(bands)
+
+// Mic: the crystal reacts to sound in the room.
+const audio = useAudioReactive(driveGem)
 
 const inputValue      = ref(typeof route.query.seed === 'string' ? route.query.seed : '')
 const gemConfig       = ref<SeedstoneConfig | null>(null)
@@ -23,6 +36,26 @@ const activeSeed = computed(() => {
   const raw = inputValue.value.trim() || 'doadkjwfo'
   return caseInsensitive.value ? raw.toLowerCase() : raw
 })
+
+// Crystal song: a deterministic ambient piece derived from the same seed,
+// routed back through an analyser so the gem dances to its own music.
+const music = useCrystalMusic(() => activeSeed.value, driveGem)
+
+// Mic and song are mutually exclusive — one driver at a time.
+function toggleMic() {
+  if (music.playing.value) music.stop()
+  audio.toggle()
+}
+function toggleSong() {
+  if (audio.enabled.value) void audio.disable()
+  music.toggle()
+}
+
+// When nothing is driving the gem, restore its plain seed-resolved look.
+watch(
+  [() => audio.enabled.value, () => music.playing.value],
+  ([mic, song]) => { if (!mic && !song) gemViewer.value?.resetConfig() },
+)
 
 watch(inputValue, (val) => {
   router.replace({ query: val.trim() ? { seed: val.trim() } : {} })
@@ -46,16 +79,17 @@ defineExpose({
 
         <!-- Left: copy + forge field -->
         <div class="hero-copy">
-          <span class="eyebrow">Deterministic visual identity</span>
+          <span class="eyebrow">Generative crystal — it plays &amp; reacts to music</span>
 
           <h1 class="h1">
             Give any string<br>
-            its own <em>gemstone</em>.
+            a singing <em>crystal</em>.
           </h1>
 
           <p class="lede">
-            Type a username, wallet, company, or AI agent — Seedstone forges a unique 3D gem as its
-            <strong>permanent visual identity</strong>. The same input always crystallizes the exact same stone.
+            Katonite forges a unique 3D gem from any string — then gives it a voice. Hit play and the crystal
+            performs a <strong>one-of-a-kind generative song</strong>, pulsing, refracting, and flashing iridescent to
+            its own music. Or switch on your mic and let it dance to whatever's playing in the room.
           </p>
 
           <div class="forge">
@@ -110,6 +144,42 @@ defineExpose({
                 @click="onQuickPick(val)"
               >{{ val }}</button>
             </div>
+
+            <div class="audio">
+              <div class="audio-row">
+                <button
+                  class="audio-btn song"
+                  :class="{ live: music.playing.value }"
+                  type="button"
+                  :aria-pressed="music.playing.value"
+                  @click="toggleSong()"
+                >
+                  <span class="audio-dot song" :class="{ live: music.playing.value }" aria-hidden="true" />
+                  {{ music.playing.value ? 'Crystal Song — Playing' : 'Play Crystal Song' }}
+                </button>
+                <button
+                  class="audio-btn"
+                  :class="{ live: audio.enabled.value }"
+                  type="button"
+                  :aria-pressed="audio.enabled.value"
+                  :aria-busy="audio.pending.value"
+                  :disabled="audio.pending.value"
+                  @click="toggleMic()"
+                >
+                  <span class="audio-dot" :class="{ live: audio.enabled.value }" aria-hidden="true" />
+                  {{ audio.pending.value ? 'Requesting mic…' : audio.enabled.value ? 'Mic — Live' : 'Enable Mic Reactive' }}
+                </button>
+              </div>
+              <p class="audio-status" role="status" aria-live="polite">
+                <span v-if="audio.error.value" class="audio-error">{{ audio.error.value }}</span>
+                <span v-else-if="music.playing.value" class="audio-hint">
+                  A unique song forged from “{{ activeSeed }}” — the crystal dances to itself.
+                </span>
+                <span v-else-if="audio.enabled.value" class="audio-hint">
+                  Play some music — the crystal reacts to your microphone.
+                </span>
+              </p>
+            </div>
           </div>
         </div>
 
@@ -117,7 +187,7 @@ defineExpose({
         <div class="hero-right">
           <div class="stage">
             <ClientOnly>
-              <GemViewer :seed="activeSeed" @config="(c) => (gemConfig = c)" />
+              <GemViewer ref="gemViewer" :seed="activeSeed" @config="(c) => (gemConfig = c)" />
             </ClientOnly>
           </div>
           <GemGenome :config="gemConfig" :seed="activeSeed" />
@@ -296,6 +366,81 @@ defineExpose({
   color: #fff;
   background: var(--panel-2);
   transform: translateY(-1px);
+}
+
+.audio { margin-top: 22px; }
+.audio-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;            /* ≥44px touch target */
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  cursor: pointer;
+  padding: 10px 18px;
+  border-radius: 11px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  transition: border-color .2s, background .2s, box-shadow .2s, transform .2s;
+}
+.audio-btn:hover { border-color: oklch(0.7 0.15 290 / .5); transform: translateY(-1px); }
+.audio-btn:focus-visible {
+  outline: none;
+  border-color: oklch(0.75 0.15 290 / .7);
+  box-shadow: 0 0 0 3px oklch(0.7 0.15 290 / .35);
+}
+.audio-btn:disabled {
+  cursor: progress;
+  opacity: 0.6;
+  transform: none;
+}
+.audio-btn.live {
+  border-color: oklch(0.7 0.15 150 / .5);
+  background: oklch(0.7 0.15 150 / .08);
+  box-shadow: 0 0 0 4px oklch(0.7 0.15 150 / .08);
+}
+.audio-btn.song.live {
+  border-color: oklch(0.72 0.16 290 / .55);
+  background: oklch(0.72 0.16 290 / .10);
+  box-shadow: 0 0 0 4px oklch(0.72 0.16 290 / .08);
+}
+.audio-dot.song.live {
+  background: oklch(0.78 0.16 290);
+  animation: audio-pulse-song 1.1s ease-in-out infinite;
+}
+@keyframes audio-pulse-song {
+  0%, 100% { opacity: 1;   box-shadow: 0 0 0 0   oklch(0.78 0.16 290 / .55); }
+  50%       { opacity: .7; box-shadow: 0 0 0 6px oklch(0.78 0.16 290 / 0); }
+}
+.audio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #67647a;
+  transition: background .2s;
+}
+.audio-dot.live {
+  background: oklch(0.78 0.16 150);
+  animation: audio-pulse 1.1s ease-in-out infinite;
+}
+@keyframes audio-pulse {
+  0%, 100% { opacity: 1;   box-shadow: 0 0 0 0   oklch(0.78 0.16 150 / .55); }
+  50%       { opacity: .7; box-shadow: 0 0 0 6px oklch(0.78 0.16 150 / 0); }
+}
+/* Reserve space so the layout doesn't jump as the status line appears. */
+.audio-status { min-height: 1.2em; margin: 10px 0 0; }
+.audio-hint  { font-size: 12px; color: var(--text-2); }
+.audio-error { font-size: 12px; color: oklch(0.78 0.17 25); }
+
+/* Honor reduced-motion: drop the looping pulses and hover lift. */
+@media (prefers-reduced-motion: reduce) {
+  .audio-dot.live,
+  .audio-dot.song.live { animation: none; }
+  .audio-btn:hover { transform: none; }
 }
 
 .hero-right {

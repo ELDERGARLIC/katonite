@@ -2,7 +2,7 @@
 const HOW_STEPS = [
   { n: '01', title: 'Type any string',        desc: 'A name, address, ID, filename — anything you already use as an identifier.' },
   { n: '02', title: 'One input, one seed',     desc: 'Your string is hashed into a stable seed. The same input always produces the exact same result.' },
-  { n: '03', title: 'Forge the gem',          desc: 'Statistically independent visual properties are derived from the seed and rendered as a unique 3D gem.' },
+  { n: '03', title: 'See it & hear it',        desc: 'The seed renders a unique 3D gem and tunes a generative song — pad, scale and arpeggio. Press play and the crystal dances to its own music, or to your mic.' },
 ]
 </script>
 
